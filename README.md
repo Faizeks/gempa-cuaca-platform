@@ -16,7 +16,7 @@ menghitung paparan risiko aset perusahaan (gudang logistik dan polis asuransi) p
 | --- | --- | --- |
 | 1. Ekstraksi ke bronze | 5 DAG Airflow menarik data mentah ke `data/bronze` | ✅ selesai |
 | 2. Silver | Spark cluster: parsing, deduplikasi, kab/kota terdekat → Parquet → PostgreSQL + data quality check | ✅ selesai |
-| 3. Gold | dbt: star schema, fakta paparan aset, mart risiko, 34 test; dipicu Asset dari silver | ✅ selesai |
+| 3. Gold | dbt: star schema, fakta paparan aset, mart risiko, 35 test; dipicu Asset dari silver | ✅ selesai |
 | 4. Dashboard | Metabase: dashboard 11 kartu dibuat otomatis dari kode | ✅ selesai |
 
 ## Problem statement dan metrik keberhasilan
@@ -35,7 +35,7 @@ nilainya. Platform ini menjawab tiga pertanyaan:
 | Kesegaran data gempa | Gempa BMKG masuk gold paling lambat ±1 jam setelah tercatat | `bmkg_gempa` tiap 15 menit, `silver` tiap jam, `gold` langsung setelah silver |
 | Kesegaran prakiraan cuaca | 2 kali sehari untuk 514 kab/kota | `bmkg_cuaca` 06:15 dan 18:15 WIB; run gagal jika >10% lokasi gagal |
 | Kualitas layer silver | 0 baris bermasalah | 9 data quality check di DAG `silver` |
-| Kualitas layer gold | 100% test lulus | 34 test dbt (`dbt build`) |
+| Kualitas layer gold | 100% test lulus | 35 test dbt (`dbt build`) |
 | Cakupan wilayah | 100% gempa berkoordinat terpetakan ke kab/kota | check "gempa: punya koordinat tapi tanpa kab/kota" |
 | Daya beda risiko | % portofolio terpapar membedakan wilayah, bukan hampir semua aset | radius per magnitudo: 9,8% terpapar (radius tetap 100 km: 85%) |
 
@@ -132,8 +132,11 @@ penyederhanaan atenuasi guncangan untuk project, bukan model rekayasa gempa.
 
 Parameter analisis (radius dampak, magnitudo minimum, ambang hujan lebat) ada di `vars` pada
 `dbt/dbt_project.yml`. Test dbt mencakup `unique`, `not_null`, `relationships`,
-`accepted_values`, test generik kombinasi kunci unik, dan dua test bisnis (paparan harus di
-dalam radius; persentase 0–100).
+`accepted_values`, test generik kombinasi kunci unik, dua test bisnis (paparan harus di
+dalam radius; persentase 0–100), dan test kelengkapan: setiap gempa di silver harus ada di
+`fact_gempa`. Model incremental `fact_gempa` membandingkan `diperbarui_utc` per kejadian, bukan satu
+watermark global, karena waktu BMKG (waktu ekstraksi) dan USGS (waktu revisi) tidak sebanding; dengan
+watermark global, event USGS yang datang terlambat akan terlewat.
 
 ## Menjalankan (Windows + Docker Desktop)
 

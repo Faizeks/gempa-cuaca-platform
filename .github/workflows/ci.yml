@@ -1,6 +1,6 @@
 # CI: setiap push dan pull request ke master dicek otomatis.
 # 1. lint-test : ruff (lint + format) dan unit test Python
-# 2. dbt-build : dbt build (seed, model, 34 test) ke PostgreSQL 16 dengan data contoh
+# 2. dbt-build : dbt build (seed, model, 35 test) ke PostgreSQL 16 dengan data contoh
 # 3. compose   : validasi konfigurasi docker-compose.yml
 name: CI
 

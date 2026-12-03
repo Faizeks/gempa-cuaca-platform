@@ -48,7 +48,16 @@ select
     kode_kabkota,
     jarak_kabkota_km,
     diperbarui_utc
-from {{ ref('stg_gempa') }}
+from {{ ref('stg_gempa') }} as s
 {% if is_incremental() %}
-where diperbarui_utc > (select coalesce(max(diperbarui_utc), '1900-01-01'::timestamptz) from {{ this }})
+-- Bandingkan per kejadian, bukan dengan satu watermark max(diperbarui_utc) global.
+-- diperbarui_utc BMKG = waktu ekstraksi (selalu terbaru), sedangkan USGS = waktu revisi di USGS.
+-- Watermark global membuat event USGS yang datang terlambat (backfill, revisi) terlewat.
+where not exists (
+    select 1
+    from {{ this }} as t
+    where t.sumber = s.sumber
+      and t.sumber_event_id = s.sumber_event_id
+      and t.diperbarui_utc >= s.diperbarui_utc
+)
 {% endif %}
