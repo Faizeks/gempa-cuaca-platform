@@ -41,8 +41,11 @@ log = logging.getLogger(__name__)
     doc_md=__doc__,
 )
 def bmkg_cuaca_dag():
+    """DAG prakiraan cuaca BMKG untuk satu lokasi per kab/kota."""
+
     @task
     def load_locations() -> list[str]:
+        """Daftar kode desa (adm4) lokasi cuaca dari file referensi."""
         if not config.LOKASI_CUACA_CSV.exists():
             raise FileNotFoundError(f"{config.LOKASI_CUACA_CSV} belum ada. Jalankan DAG 'ref_wilayah' terlebih dahulu.")
         codes = [row["adm4"] for row in storage.read_csv(config.LOKASI_CUACA_CSV)]
@@ -54,6 +57,7 @@ def bmkg_cuaca_dag():
     # Satu retry saja: setiap percobaan ulang memanggil ulang semua lokasi (+-10 menit)
     @task(retries=1, execution_timeout=timedelta(minutes=40))
     def extract_forecasts(adm4_codes: list[str]) -> dict:
+        """Ambil prakiraan semua lokasi lalu simpan ke bronze sebagai JSON Lines per run."""
         ts = run_timestamp(get_current_context())
         result = bmkg_cuaca.fetch_many(build_session(), adm4_codes)
 

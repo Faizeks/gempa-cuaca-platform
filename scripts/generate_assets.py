@@ -38,6 +38,7 @@ BATAS_SEBARAN_DERAJAT = 0.15
 
 
 def load_kabkota(path: Path) -> list[dict]:
+    """Baca kab/kota yang punya koordinat dan jumlah penduduk dari file referensi."""
     with open(path, encoding="utf-8", newline="") as f:
         rows = [r for r in csv.DictReader(f) if r.get("lat") and r.get("lng") and r.get("penduduk")]
     if not rows:
@@ -46,6 +47,11 @@ def load_kabkota(path: Path) -> list[dict]:
 
 
 def generate(kabkota: list[dict], jumlah: int, seed: int = 42) -> list[dict]:
+    """Buat `jumlah` aset fiktif secara deterministik (seed tetap).
+
+    Kab/kota dipilih sebanding jumlah penduduk, jenis aset sesuai proporsi `PROFIL_ASET`,
+    nilai aset dari distribusi lognormal, dan koordinat digeser acak di sekitar centroid.
+    """
     rng = random.Random(seed)
     bobot_kab = [float(k["penduduk"]) for k in kabkota]
     bobot_profil = [p[2] for p in PROFIL_ASET]
@@ -76,6 +82,7 @@ def generate(kabkota: list[dict], jumlah: int, seed: int = 42) -> list[dict]:
 
 
 def main() -> None:
+    """Entry point CLI: baca referensi kab/kota lalu tulis `dbt/seeds/aset.csv`."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--kabkota-csv", type=Path, default=DEFAULT_INPUT)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)

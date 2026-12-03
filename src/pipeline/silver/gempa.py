@@ -192,6 +192,10 @@ def bmkg_events(raw: DataFrame) -> DataFrame:
 
 
 def read_usgs_bronze(spark: SparkSession, bronze_dir: Path) -> DataFrame | None:
+    """Baca semua CSV bronze USGS (mode backfill dan incremental); None jika belum ada data.
+
+    Kolom `diekstrak_utc` diambil dari waktu modifikasi file, dipakai untuk memilih versi terbaru.
+    """
     usgs_dir = bronze_dir / "usgs"
     if not usgs_dir.exists():
         return None
@@ -268,6 +272,10 @@ def attach_nearest_kabkota(events: DataFrame, kabkota: DataFrame) -> DataFrame:
 
 
 def build_silver_gempa(spark: SparkSession, bronze_dir: Path, kabkota: DataFrame) -> DataFrame:
+    """Gabungkan gempa BMKG dan USGS ke satu skema, lalu tambahkan kab/kota dengan centroid terdekat.
+
+    Kejadian tanpa waktu atau ID yang valid dibuang karena tidak bisa dianalisis.
+    """
     parts = []
     bmkg_raw = read_bmkg_bronze(spark, bronze_dir)
     if bmkg_raw is not None:

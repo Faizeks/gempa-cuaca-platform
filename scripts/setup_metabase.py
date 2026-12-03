@@ -157,6 +157,7 @@ class Metabase:
         self.http = session or requests.Session()
 
     def request(self, method: str, path: str, **kwargs):
+        """Kirim request ke Metabase API; gagal dengan MetabaseError jika status >= 400."""
         resp = self.http.request(method, f"{self.url}/api{path}", timeout=60, **kwargs)
         if resp.status_code >= 400:
             raise MetabaseError(f"{method} {path} -> {resp.status_code}: {resp.text[:500]}")
@@ -188,6 +189,7 @@ class Metabase:
             time.sleep(interval_s)
 
     def login(self, email: str, password: str) -> None:
+        """Login sebagai admin; pada start pertama, sekalian membuat akun admin lewat endpoint setup."""
         props = self.get("/session/properties")
         if not props.get("has-user-setup"):
             log.info("Setup awal Metabase: membuat admin %s", email)
@@ -204,6 +206,7 @@ class Metabase:
         self.http.headers["X-Metabase-Session"] = session["id"]
 
     def ensure_database(self, host: str, port: int, dbname: str, user: str, password: str) -> int:
+        """Tambahkan atau perbarui koneksi ke warehouse (hanya schema gold); kembalikan id-nya."""
         details = {
             "host": host,
             "port": port,
@@ -222,16 +225,19 @@ class Metabase:
         return self.post("/database", {"name": DATABASE_NAME, "engine": "postgres", "details": details})["id"]
 
     def ensure_collection(self) -> int:
+        """Pastikan koleksi dashboard ada; kembalikan id-nya."""
         for coll in _items(self.get("/collection")):
             if coll.get("name") == COLLECTION_NAME and not coll.get("archived") and isinstance(coll.get("id"), int):
                 return coll["id"]
         return self.post("/collection", {"name": COLLECTION_NAME})["id"]
 
     def collection_items(self, collection_id: int, model: str) -> dict[str, int]:
+        """Peta nama -> id item (card atau dashboard) di dalam koleksi."""
         items = _items(self.get(f"/collection/{collection_id}/items", params={"models": model}))
         return {i["name"]: i["id"] for i in items if i.get("model") == model}
 
     def upsert_card(self, card: Card, database_id: int, collection_id: int, existing: dict[str, int]) -> int:
+        """Buat atau perbarui satu kartu (pertanyaan SQL) berdasarkan namanya; kembalikan id-nya."""
         body = {
             "name": card.name,
             "description": card.description or None,
@@ -247,6 +253,7 @@ class Metabase:
         return self.post("/card", body)["id"]
 
     def upsert_dashboard(self, collection_id: int, card_ids: list[int]) -> int:
+        """Buat atau perbarui dashboard beserta tata letak semua kartunya; kembalikan id-nya."""
         existing = self.collection_items(collection_id, "dashboard")
         if DASHBOARD_NAME in existing:
             dashboard_id = existing[DASHBOARD_NAME]
@@ -285,6 +292,7 @@ def _items(payload) -> list[dict]:
 
 
 def setup(mb: Metabase, args: argparse.Namespace) -> str:
+    """Jalankan seluruh langkah setup secara idempotent dan kembalikan URL dashboard."""
     mb.wait_until_ready(timeout_s=args.timeout)
     mb.login(args.email, args.password)
     database_id = mb.ensure_database(
@@ -298,6 +306,7 @@ def setup(mb: Metabase, args: argparse.Namespace) -> str:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Argumen CLI, dengan default dari environment variable."""
     env = os.environ.get
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--url", default=env("METABASE_URL", "http://localhost:3000"))
@@ -319,6 +328,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Entry point CLI; exit code 1 jika Metabase API mengembalikan error."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     args = parse_args(argv)
     try:

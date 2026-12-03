@@ -88,6 +88,7 @@ SILVER_COLUMNS = [
 
 
 def read_bronze(spark: SparkSession, bronze_dir: Path) -> DataFrame:
+    """Baca semua file JSON Lines bronze prakiraan cuaca dengan skema eksplisit."""
     path = bronze_dir / "bmkg_cuaca"
     if not path.exists():
         raise FileNotFoundError(f"Belum ada data bronze cuaca di {path}")
@@ -140,4 +141,5 @@ def forecast_slots(raw: DataFrame) -> DataFrame:
 
 
 def build_silver_cuaca(spark: SparkSession, bronze_dir: Path) -> DataFrame:
+    """Bangun DataFrame silver prakiraan cuaca (satu baris per lokasi x slot x analisis)."""
     return forecast_slots(read_bronze(spark, bronze_dir))

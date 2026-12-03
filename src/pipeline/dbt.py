@@ -20,6 +20,7 @@ class DbtError(RuntimeError):
 
 
 def dbt_command(args: Sequence[str], project_dir: str | None = None) -> list[str]:
+    """Susun perintah dbt lengkap dengan `--project-dir` dan `--profiles-dir` project ini."""
     project_dir = project_dir or config.DBT_PROJECT_DIR
     return [
         config.DBT_BIN,
@@ -33,6 +34,11 @@ def dbt_command(args: Sequence[str], project_dir: str | None = None) -> list[str
 
 
 def run_dbt(args: Sequence[str], project_dir: str | None = None) -> None:
+    """Jalankan dbt dan teruskan setiap baris output ke log Airflow.
+
+    Raises:
+        DbtError: jika dbt selesai dengan exit code bukan 0 (model atau test gagal).
+    """
     command = dbt_command(args, project_dir)
     log.info("Menjalankan: %s", " ".join(command))
     with subprocess.Popen(

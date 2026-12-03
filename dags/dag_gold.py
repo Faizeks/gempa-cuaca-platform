@@ -40,14 +40,18 @@ from pipeline.dag_defaults import DEFAULT_ARGS, TIMEZONE
     doc_md=__doc__,
 )
 def gold():
+    """DAG layer gold: dbt build lalu dbt docs, dipicu Asset setelah silver lolos quality check."""
+
     @task
     def dbt_build() -> None:
+        """Jalankan `dbt build` (seed, model, test); gagal jika ada model atau test yang gagal."""
         from pipeline.dbt import run_dbt
 
         run_dbt(["build"])
 
     @task
     def dbt_docs() -> None:
+        """Buat dokumentasi dbt dan lineage graph di `dbt/target/`."""
         from pipeline.dbt import run_dbt
 
         run_dbt(["docs", "generate"])

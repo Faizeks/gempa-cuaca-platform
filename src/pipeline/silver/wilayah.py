@@ -23,6 +23,7 @@ SILVER_COLUMNS = [
 
 
 def read_reference(spark: SparkSession, kabkota_csv: Path) -> DataFrame:
+    """Baca `kabkota.csv` hasil DAG ref_wilayah; semua kolom sebagai teks agar kode tidak berubah."""
     if not kabkota_csv.exists():
         raise FileNotFoundError(f"{kabkota_csv} belum ada. Jalankan DAG 'ref_wilayah' terlebih dahulu.")
     # Semua kolom dibaca sebagai teks agar kode seperti '11.01' tidak berubah menjadi angka
@@ -30,6 +31,7 @@ def read_reference(spark: SparkSession, kabkota_csv: Path) -> DataFrame:
 
 
 def kabkota(raw: DataFrame) -> DataFrame:
+    """Rapikan referensi kab/kota ke skema silver (nama kolom, jenis kabupaten/kota, tipe angka)."""
     return raw.select(
         F.col("kode").alias("kode_kabkota"),
         F.col("nama").alias("nama_kabkota"),

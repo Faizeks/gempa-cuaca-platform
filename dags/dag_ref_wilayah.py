@@ -37,8 +37,11 @@ log = logging.getLogger(__name__)
     doc_md=__doc__,
 )
 def ref_wilayah():
+    """DAG bulanan kode wilayah Kemendagri: unduh dump SQL lalu bangun file referensi."""
+
     @task
     def download(name: str, url: str) -> str:
+        """Unduh satu dump SQL kode wilayah ke bronze; kembalikan path file-nya."""
         ts = run_timestamp(get_current_context())
         response = get(build_session(), url)
         path = storage.bronze_path("wilayah", {"date": f"{ts:%Y-%m-%d}"}, f"{name}.sql")
@@ -48,6 +51,7 @@ def ref_wilayah():
 
     @task
     def build_reference(level12_path: str, full_path: str) -> dict:
+        """Bangun `kabkota.csv` dan `lokasi_cuaca.csv` dari dump SQL, lalu validasi sebelum menimpa."""
         with open(level12_path, encoding="utf-8") as f:
             level12 = wilayah.parse_level12_sql(f.read())
         with open(full_path, encoding="utf-8") as f:

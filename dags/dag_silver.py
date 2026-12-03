@@ -44,8 +44,11 @@ SILVER_DEFAULT_ARGS = {**DEFAULT_ARGS, "retries": 1, "execution_timeout": timede
     doc_md=__doc__,
 )
 def silver():
+    """DAG layer silver: Spark bronze -> Parquet, muat ke PostgreSQL, lalu 9 data quality check."""
+
     @task
     def silver_kabkota() -> int:
+        """Tulis Parquet silver kab/kota dari file referensi."""
         from pipeline.silver import wilayah
         from pipeline.spark import spark_session, write_parquet
 
@@ -57,6 +60,7 @@ def silver():
 
     @task
     def silver_gempa() -> int:
+        """Tulis Parquet silver gempa BMKG + USGS, dipartisi per `sumber`."""
         from pipeline.silver import gempa, wilayah
         from pipeline.spark import spark_session, write_parquet
 
@@ -69,6 +73,7 @@ def silver():
 
     @task
     def silver_cuaca() -> int:
+        """Tulis Parquet silver prakiraan cuaca, dipartisi per `tanggal_lokal`."""
         from pipeline.silver import cuaca
         from pipeline.spark import spark_session, write_parquet
 
@@ -80,6 +85,7 @@ def silver():
 
     @task
     def load_warehouse() -> dict:
+        """Muat ketiga tabel silver dari Parquet ke PostgreSQL (TRUNCATE + COPY per tabel)."""
         from pipeline.load import warehouse
         from pipeline.silver import cuaca, gempa, wilayah
 
@@ -95,6 +101,7 @@ def silver():
     # outlets: menandai Asset warehouse_silver, yang memicu DAG gold
     @task(retries=0, outlets=[WAREHOUSE_SILVER])
     def quality_checks() -> dict:
+        """Jalankan data quality check; task gagal jika ada baris bermasalah."""
         from pipeline import quality
         from pipeline.load import warehouse
 

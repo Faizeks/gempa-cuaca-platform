@@ -1,5 +1,7 @@
 # Platform Data Risiko Bencana: Gempa & Cuaca Indonesia
 
+[![CI](https://github.com/Faizeks/gempa-cuaca-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Faizeks/gempa-cuaca-platform/actions/workflows/ci.yml)
+
 Final project Data Engineering (dibimbing). Platform ini mengumpulkan data gempa dan
 prakiraan cuaca BMKG serta histori gempa USGS secara otomatis, lalu
 menghitung paparan risiko aset perusahaan (gudang logistik dan polis asuransi) per wilayah.
@@ -16,6 +18,26 @@ menghitung paparan risiko aset perusahaan (gudang logistik dan polis asuransi) p
 | 2. Silver | Spark cluster: parsing, deduplikasi, kab/kota terdekat → Parquet → PostgreSQL + data quality check | ✅ selesai |
 | 3. Gold | dbt: star schema, fakta paparan aset, mart risiko, 34 test; dipicu Asset dari silver | ✅ selesai |
 | 4. Dashboard | Metabase: dashboard 11 kartu dibuat otomatis dari kode | ✅ selesai |
+
+## Problem statement dan metrik keberhasilan
+
+Perusahaan punya aset (gudang dan objek polis) di banyak kab/kota, tetapi data gempa BMKG, histori
+USGS, dan prakiraan cuaca BMKG datang dalam format berbeda dan tidak terhubung ke lokasi aset. Saat
+terjadi gempa atau cuaca ekstrem, tidak ada cara cepat untuk tahu aset mana yang terdampak dan berapa
+nilainya. Platform ini menjawab tiga pertanyaan:
+
+1. Aset mana yang terpapar gempa? (`fact_paparan_gempa`)
+2. Berapa nilai portofolio yang berisiko, per provinsi dan jenis aset? (`mart_paparan_aset`)
+3. Aset mana yang perlu bersiap menghadapi cuaca ekstrem minggu ini? (`mart_peringatan_cuaca_aset`)
+
+| Metrik | Target | Cara mengukur |
+| --- | --- | --- |
+| Kesegaran data gempa | Gempa BMKG masuk gold paling lambat ±1 jam setelah tercatat | `bmkg_gempa` tiap 15 menit, `silver` tiap jam, `gold` langsung setelah silver |
+| Kesegaran prakiraan cuaca | 2 kali sehari untuk 514 kab/kota | `bmkg_cuaca` 06:15 dan 18:15 WIB; run gagal jika >10% lokasi gagal |
+| Kualitas layer silver | 0 baris bermasalah | 9 data quality check di DAG `silver` |
+| Kualitas layer gold | 100% test lulus | 34 test dbt (`dbt build`) |
+| Cakupan wilayah | 100% gempa berkoordinat terpetakan ke kab/kota | check "gempa: punya koordinat tapi tanpa kab/kota" |
+| Daya beda risiko | % portofolio terpapar membedakan wilayah, bukan hampir semua aset | radius per magnitudo: 9,8% terpapar (radius tetap 100 km: 85%) |
 
 ## Arsitektur saat ini
 
@@ -85,6 +107,24 @@ Star schema dengan aset sintetis sebagai pusat analisis paparan:
 | `mart_paparan_aset` | mart | provinsi × jenis aset × bulan: aset terpapar dan % nilai portofolio terpapar |
 | `mart_peringatan_cuaca_aset` | mart | aset yang diprakirakan terkena cuaca ekstrem mulai hari ini |
 
+### Partisi, clustering, dan index
+
+Tabel disusun supaya query yang paling sering dipakai (filter waktu dan wilayah) membaca data sesedikit mungkin:
+
+| Layer | Teknik | Kolom | Alasan |
+| --- | --- | --- | --- |
+| Bronze (file) | Partisi gaya Hive | `date=`, `feed=`, `month=`, `mode=` | Satu run = satu folder; rerun menimpa folder yang sama, backfill per bulan mudah dicek |
+| Silver (Parquet) | `partitionBy` Spark | `gempa`: `sumber`; `prakiraan_cuaca`: `tanggal_lokal` | Query per sumber atau per tanggal hanya membaca partisi yang relevan |
+| Silver (PostgreSQL) | B-tree index | `waktu_utc`, `tanggal_lokal`, `kode_kabkota` | Filter waktu dan join ke wilayah |
+| Gold fakta besar | Index BRIN | `waktu_utc` pada `fact_gempa` dan `fact_prakiraan_cuaca` | Data bertambah menurut waktu, jadi baris sudah berurutan secara fisik (mirip clustering); BRIN sangat kecil dan cepat untuk filter rentang waktu |
+| Gold fakta besar | Incremental `delete+insert` | kunci unik tiap fakta | Hanya baris baru atau yang direvisi yang diproses ulang |
+| Gold dimensi & fakta paparan | Index unik + B-tree | `aset_id`, `kode_kabkota`, `tanggal`, `tanggal_wib` | Join fakta ke dimensi dan filter tanggal di dashboard |
+
+PostgreSQL tidak punya clustering otomatis seperti BigQuery. Padanannya di sini adalah urutan fisik
+menurut waktu (data ditulis kronologis) ditambah index BRIN. Jika data membesar, langkah berikutnya
+adalah declarative partitioning per tahun pada `fact_gempa`, atau pindah ke BigQuery dengan
+`partition_by` tanggal dan `cluster_by` kab/kota cukup lewat konfigurasi model dbt.
+
 **Radius dampak gempa bergantung magnitudo:** `25 km × 10^(0,4 × (M − 5))`, yaitu M5 = 25 km,
 M6 = 63 km, M7 = 158 km. Radius tetap (mis. 100 km untuk semua gempa M4+) membuat hampir seluruh
 portofolio di Indonesia tampak terpapar setiap tahun, sehingga tidak membedakan risiko. Ini
@@ -139,6 +179,17 @@ docker compose logs -f airflow-scheduler   # lihat log
 docker compose down                        # hentikan (data tetap ada)
 ```
 
+## Demo dataset di terminal
+
+Ringkasan kelima sumber data (file bronze, gempa terbaru dari API BMKG, prakiraan cuaca,
+histori USGS, kode wilayah, dan aset sintetis), dari terminal VS Code atau Git Bash:
+
+```bash
+docker compose exec -T airflow-scheduler python -u scripts/demo_dataset.py --jeda
+```
+
+`--jeda` menunggu Enter di antara bagian; `--bagian 3` hanya menampilkan bagian 3 (USGS).
+
 ## Dashboard (Metabase)
 
 ```powershell
@@ -173,6 +224,10 @@ Metabase butuh ±1-1,5 GB memori. Jika laptop berat, hentikan setelah selesai de
 
 ## Test
 
+Setiap push ke `master` dicek otomatis oleh GitHub Actions (`.github/workflows/ci.yml`):
+ruff (lint + format), unit test, `dbt build` ke PostgreSQL 16 dengan data contoh
+(`tests/ci/silver_fixture.sql`), dan validasi `docker-compose.yml`. Di laptop:
+
 ```powershell
 python -m pip install -r requirements-dev.txt
 python -m pytest                           # unit test ringan (tanpa Docker)
@@ -197,7 +252,7 @@ src/pipeline/         logika ekstraksi, penyimpanan, helper waktu
   quality.py          data quality check layer silver
   dbt.py              menjalankan dbt dari task Airflow
   assets.py           Asset Airflow penghubung silver → gold
-scripts/              generate_assets.py, setup_metabase.py
+scripts/              generate_assets.py, setup_metabase.py, demo_dataset.py
 metabase/sql/         query SQL setiap kartu dashboard
 dbt/                  project dbt (layer gold)
   models/staging/     view pembersih di atas tabel silver dan seed
@@ -209,6 +264,8 @@ sql/init/             script pembuatan database warehouse & metabase
 sql/warehouse/        DDL tabel silver
 docker/airflow/       Dockerfile + requirements image Airflow
 tests/                unit test + fixture respons sumber data
+  ci/                 data contoh silver untuk dbt build di CI
+.github/workflows/    CI GitHub Actions
 data/                 data lake lokal (tidak di-commit)
 ```
 
@@ -225,7 +282,7 @@ data/                 data lake lokal (tidak di-commit)
 - **Silver dihitung ulang penuh setiap jam** dari seluruh bronze (idempotent) dan dimuat ke
   PostgreSQL dalam satu transaksi, sehingga pembaca tidak pernah melihat tabel setengah terisi.
   Volume data masih kecil; jika membesar, langkah berikutnya adalah pemrosesan incremental.
-- **Data quality check** (9 aturan, mis. magnitudo wajar, koordinat valid, maksimal 24 slot cuaca,
+- **Data quality check** (9 aturan, mis. magnitudo wajar, koordinat valid, slot cuaca dalam horizon prakiraan,
   integritas kode kab/kota) menggagalkan DAG jika ada baris bermasalah.
 - **Gold dijadwalkan dengan Asset, bukan jam tetap:** `gold` hanya berjalan setelah silver lolos
   quality check, jadi tidak pernah membangun mart dari data yang belum tervalidasi.

@@ -31,6 +31,7 @@ def _as_utc(value: datetime) -> datetime:
 
 
 def _iso(value: datetime) -> str:
+    """Format waktu sebagai string ISO 8601 UTC tanpa zona, sesuai parameter API USGS."""
     return _as_utc(value).strftime("%Y-%m-%dT%H:%M:%S")
 
 
@@ -56,6 +57,7 @@ def build_params(
 
 
 def fetch_count(session: requests.Session, params: dict) -> int:
+    """Jumlah event untuk parameter query, lewat endpoint `/count` (dicek sebelum mengunduh)."""
     response = get(session, config.USGS_BASE_URL + "count", params=params)
     return int(response.text.strip())
 

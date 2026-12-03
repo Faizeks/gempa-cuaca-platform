@@ -40,10 +40,12 @@ class Wilayah12:
 
     @property
     def level(self) -> int:
+        """Level wilayah dari jumlah segmen kode: 1 = provinsi, 2 = kab/kota."""
         return self.kode.count(".") + 1  # '11' -> 1 (provinsi), '11.01' -> 2 (kab/kota)
 
     @property
     def kode_provinsi(self) -> str:
+        """Dua digit pertama kode wilayah, yaitu kode provinsi."""
         return self.kode.split(".")[0]
 
 
@@ -66,10 +68,12 @@ def _unescape(value: str | None) -> str | None:
 
 
 def _num(value: str | None) -> float | None:
+    """Ubah nilai dari dump SQL menjadi float; `NULL` atau None menjadi None."""
     return None if value in (None, "NULL") else float(value)
 
 
 def parse_level12_sql(sql_text: str) -> list[Wilayah12]:
+    """Parse dump SQL wilayah level 1-2 (provinsi dan kab/kota) menjadi list `Wilayah12`."""
     rows = []
     for m in _LEVEL12_ROW.finditer(sql_text):
         penduduk = _num(m["penduduk"])
@@ -110,6 +114,7 @@ def kabkota_records(level12: list[Wilayah12]) -> list[dict]:
 
 
 def _normalize(name: str | None) -> str:
+    """Normalisasi nama untuk pencocokan: huruf kecil, hanya huruf dan angka."""
     return re.sub(r"[^a-z0-9]", "", (name or "").lower())
 
 

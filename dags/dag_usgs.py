@@ -32,6 +32,7 @@ log = logging.getLogger(__name__)
 
 
 def _save(text: str, partitions: dict[str, str]) -> dict:
+    """Simpan CSV USGS ke bronze (tetap ditulis walau kosong) dan kembalikan ringkasannya."""
     path = storage.bronze_path("usgs", partitions, "events.csv")
     # File tetap ditulis walau kosong, sebagai tanda periode itu sudah diproses
     storage.write_text(path, text)
@@ -51,8 +52,11 @@ def _save(text: str, partitions: dict[str, str]) -> dict:
     doc_md=__doc__,
 )
 def usgs_backfill():
+    """DAG backfill USGS: satu run per bulan kalender sejak Januari 2016."""
+
     @task
     def extract_month() -> dict:
+        """Ambil semua event USGS wilayah Indonesia pada bulan kalender sebelumnya."""
         start, end = previous_month_interval(get_current_context())
         log.info("Rentang data: %s s.d. %s", start.isoformat(), end.isoformat())
         text = usgs.fetch_csv(build_session(), usgs.build_params(start, end))
@@ -72,8 +76,11 @@ def usgs_backfill():
     doc_md=__doc__,
 )
 def usgs_incremental():
+    """DAG harian USGS: event baru atau yang direvisi sejak run sebelumnya."""
+
     @task
     def extract_updates() -> dict:
+        """Ambil event USGS 60 hari terakhir yang dibuat atau direvisi sejak run sebelumnya."""
         start, end = data_interval(get_current_context(), fallback_length=timedelta(days=1))
         log.info("Rentang data: %s s.d. %s", start.isoformat(), end.isoformat())
         params = usgs.build_params(

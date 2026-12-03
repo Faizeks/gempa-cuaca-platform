@@ -67,6 +67,17 @@ class DataQualityError(RuntimeError):
 
 
 def run_checks(conn: psycopg.Connection, checks: list[Check] = SILVER_CHECKS) -> dict[str, int]:
+    """Jalankan semua data quality check dan catat hasilnya di log.
+
+    Setiap check mengembalikan jumlah baris bermasalah; 0 berarti lolos.
+
+    Returns:
+        Dict nama check -> jumlah baris bermasalah.
+
+    Raises:
+        DataQualityError: jika ada check dengan baris bermasalah, sehingga task Airflow gagal
+            dan layer gold tidak dibangun dari data yang belum valid.
+    """
     results = {}
     with conn.cursor() as cur:
         for check in checks:

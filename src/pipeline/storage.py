@@ -30,6 +30,10 @@ def bronze_path(source: str, partitions: dict[str, str], filename: str, base_dir
 
 
 def write_bytes_atomic(path: Path, data: bytes) -> Path:
+    """Tulis bytes ke `path` secara atomik: tulis ke file sementara di folder yang sama, lalu rename.
+
+    Jika penulisan gagal, file sementara dihapus dan file lama (jika ada) tidak tersentuh.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
@@ -43,19 +47,26 @@ def write_bytes_atomic(path: Path, data: bytes) -> Path:
 
 
 def write_text(path: Path, text: str) -> Path:
+    """Tulis teks UTF-8 secara atomik."""
     return write_bytes_atomic(path, text.encode("utf-8"))
 
 
 def write_json(path: Path, payload: object) -> Path:
+    """Tulis objek sebagai JSON (UTF-8, indentasi 2) secara atomik."""
     return write_text(path, json.dumps(payload, ensure_ascii=False, indent=2))
 
 
 def write_jsonl(path: Path, records: Iterable[object]) -> Path:
+    """Tulis setiap record sebagai satu baris JSON (JSON Lines) secara atomik."""
     lines = (json.dumps(record, ensure_ascii=False) for record in records)
     return write_text(path, "\n".join(lines) + "\n")
 
 
 def write_csv(path: Path, rows: list[dict], fieldnames: list[str] | None = None) -> Path:
+    """Tulis list of dict sebagai CSV secara atomik.
+
+    Header diambil dari `fieldnames`, atau dari key baris pertama jika tidak diberikan.
+    """
     if not rows and not fieldnames:
         raise ValueError("Butuh rows atau fieldnames untuk menulis header CSV")
     buffer = io.StringIO()
@@ -66,5 +77,6 @@ def write_csv(path: Path, rows: list[dict], fieldnames: list[str] | None = None)
 
 
 def read_csv(path: Path) -> list[dict]:
+    """Baca CSV menjadi list of dict (semua nilai berupa teks)."""
     with open(path, encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))

@@ -28,6 +28,7 @@ class BmkgCuacaFormatError(ValueError):
 
 
 def fetch_forecast(session: requests.Session, adm4: str) -> dict:
+    """Ambil prakiraan cuaca satu desa (kode adm4) dari API BMKG dan validasi strukturnya."""
     payload = get(session, config.BMKG_CUACA_URL, params={"adm4": adm4}).json()
     count_slots(payload)  # validasi
     return payload
@@ -43,6 +44,12 @@ def iter_slots(payload: dict) -> list[dict]:
 
 
 def count_slots(payload: dict) -> int:
+    """Hitung slot prakiraan 3 jam dalam respons sekaligus memvalidasinya.
+
+    Raises:
+        BmkgCuacaFormatError: jika jumlah slot di luar batas wajar atau ada slot tanpa
+            `local_datetime` / suhu `t`.
+    """
     slots = iter_slots(payload)
     if not 1 <= len(slots) <= MAX_SLOTS:
         raise BmkgCuacaFormatError(f"Jumlah slot tidak wajar: {len(slots)} (harus 1-{MAX_SLOTS})")
@@ -59,10 +66,12 @@ class BatchResult:
 
     @property
     def total(self) -> int:
+        """Jumlah lokasi yang dicoba (berhasil + gagal)."""
         return len(self.records) + len(self.failures)
 
     @property
     def failure_ratio(self) -> float:
+        """Proporsi lokasi yang gagal diambil (0-1)."""
         return len(self.failures) / self.total if self.total else 0.0
 
 

@@ -28,6 +28,7 @@ class BmkgFormatError(ValueError):
 
 
 def feed_url(feed: str) -> str:
+    """URL file JSON satu feed gempa BMKG (autogempa, gempaterkini, atau gempadirasakan)."""
     if feed not in config.BMKG_GEMPA_FEEDS:
         raise ValueError(f"Feed tidak dikenal: {feed!r}. Pilihan: {config.BMKG_GEMPA_FEEDS}")
     return f"{config.BMKG_GEMPA_BASE_URL}{feed}.json"

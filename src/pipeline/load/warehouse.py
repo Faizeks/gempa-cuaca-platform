@@ -32,6 +32,7 @@ class SilverTable:
 
 
 def connect(**overrides) -> psycopg.Connection:
+    """Buka koneksi ke warehouse PostgreSQL; parameter default dari `config`, bisa ditimpa lewat kwargs."""
     params = {
         "host": config.WAREHOUSE_HOST,
         "port": config.WAREHOUSE_PORT,
@@ -44,6 +45,7 @@ def connect(**overrides) -> psycopg.Connection:
 
 
 def apply_ddl(conn: psycopg.Connection, ddl_path: Path = SILVER_DDL) -> None:
+    """Jalankan file DDL (default: `sql/warehouse/silver.sql`) dalam satu transaksi."""
     with conn.transaction():
         conn.execute(ddl_path.read_text(encoding="utf-8"))
 
@@ -57,6 +59,11 @@ def read_parquet(parquet_dir: Path, columns: tuple[str, ...]):
 
 
 def replace_table(conn: psycopg.Connection, target: SilverTable, silver_dir: Path) -> int:
+    """Isi ulang satu tabel silver dari Parquet: TRUNCATE lalu COPY dalam satu transaksi.
+
+    Returns:
+        Jumlah baris yang dimuat.
+    """
     data = read_parquet(silver_dir / target.parquet_subdir, target.columns)
     table = sql.Identifier(target.schema, target.table)
     cols = sql.SQL(", ").join(sql.Identifier(c) for c in target.columns)

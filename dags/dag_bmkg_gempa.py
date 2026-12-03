@@ -41,8 +41,11 @@ log = logging.getLogger(__name__)
     doc_md=__doc__,
 )
 def bmkg_gempa_dag():
+    """DAG tiga feed gempa BMKG setiap 15 menit."""
+
     @task(retries=2, retry_delay=timedelta(minutes=1))
     def extract_feed(feed: str) -> dict:
+        """Ambil satu feed gempa BMKG dan simpan respons mentahnya ke bronze."""
         ts = run_timestamp(get_current_context())
         payload = bmkg_gempa.fetch_feed(build_session(), feed)
         events = bmkg_gempa.extract_events(payload)

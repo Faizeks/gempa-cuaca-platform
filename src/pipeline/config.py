@@ -13,10 +13,12 @@ def _env(name: str, default: str) -> str:
 
 
 def _env_int(name: str, default: int) -> int:
+    """Nilai environment variable sebagai bilangan bulat, atau `default` jika kosong."""
     return int(_env(name, str(default)))
 
 
 def _env_float(name: str, default: float) -> float:
+    """Nilai environment variable sebagai bilangan desimal, atau `default` jika kosong."""
     return float(_env(name, str(default)))
 
 
