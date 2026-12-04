@@ -195,6 +195,12 @@ docker compose exec -T airflow-scheduler python -u scripts/demo_dataset.py --jed
 
 ## Dashboard (Metabase)
 
+![Dashboard Metabase: paparan aset terhadap gempa dan cuaca](docs/dashboard.png)
+
+*Tangkapan layar dashboard (4 Desember 2026): nilai portofolio Rp11,92 triliun, 9,8% nilai
+terpapar gempa, peta episentrum gempa M5+ 12 bulan terakhir, dan 10 provinsi dengan
+persentase nilai aset terpapar tertinggi.*
+
 ```powershell
 docker compose --profile bi up -d
 docker compose logs -f metabase-setup      # tunggu baris "Dashboard siap: ..." (start pertama ±3-5 menit)
@@ -269,6 +275,7 @@ docker/airflow/       Dockerfile + requirements image Airflow
 tests/                unit test + fixture respons sumber data
   ci/                 data contoh silver untuk dbt build di CI
 .github/workflows/    CI GitHub Actions
+docs/                 tangkapan layar dashboard
 data/                 data lake lokal (tidak di-commit)
 ```
 
